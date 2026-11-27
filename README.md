@@ -1,0 +1,48 @@
+# Claude vs. Reality
+
+An agent that makes short-horizon, machine-checkable predictions about live public data every 15 minutes, then grades itself against what actually happened.
+
+| Source | What it predicts | Graded against |
+|---|---|---|
+| Hacker News | score, comments, or front-page rank of a story | HN Firebase API |
+| Boston weather | temperature / wind at Logan (KBOS) | NWS observations |
+| GitHub | stars on new trending repos | GitHub REST API |
+| Wikipedia | daily views of top articles | Wikimedia pageviews API |
+
+Every prediction is a numeric claim (`metric operator threshold` at a deadline) with a stated probability, so grading is plain code: no LLM judge, no cost, and it keeps working after API credit runs out.
+
+## How it works
+
+1. **Snapshot**: pull live data from all four sources.
+2. **Predict** (Claude Opus 5.5, structured JSON output): about 6 claims per run, each with a confidence and a 1–24h deadline. Claims about subjects that aren't in the snapshot are rejected.
+3. **Grade** (every 5 min): measure each due claim and record whether it came true.
+4. **Dashboard**: calibration curve, Brier score, accuracy by source, most confident misses.
+
+A spend cap (`LEDGER_BUDGET_USD`, default $60) pauses predictions while grading continues.
+
+## Run
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+ant auth login                                  # or put ANTHROPIC_API_KEY in .env (gitignored)
+.venv/bin/python run.py --once                  # one cycle
+caffeinate -i .venv/bin/python run.py | tee -a data/run.log   # loop; caffeinate keeps the Mac awake
+.venv/bin/streamlit run dashboard.py
+```
+
+Optional: `GITHUB_TOKEN=$(gh auth token)` in `.env` for higher GitHub rate limits.
+
+| Setting (env or `.env`) | Default |
+|---|---|
+| `LEDGER_MODEL` | `claude-opus-5-5` |
+| `LEDGER_EFFORT` | `medium` |
+| `LEDGER_PREDICTIONS_PER_RUN` | `6` |
+| `LEDGER_BUDGET_USD` | `60` |
+| `LEDGER_TICK_SECONDS` / `LEDGER_PREDICT_EVERY` | `300` / `3` (grade every 5 min, predict every 15) |
+
+After the credit runs out, `LEDGER_MODEL=claude-haiku-5-5` costs a few dollars a month, and `run.py --resolve` grades the remaining open predictions for free.
+
+## Metrics
+
+- **Brier score**: mean of (confidence − outcome)². Always guessing 50% scores 0.25; lower is better.
+- **Calibration**: within each 10% confidence bucket, how often claims came true. A well-calibrated forecaster sits on the diagonal.
