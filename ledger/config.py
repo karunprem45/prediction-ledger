@@ -36,11 +36,34 @@ UNRESOLVABLE_AFTER_HOURS = 72
 LAT, LON = 42.3601, -71.0589
 WEATHER_STATION = "KBOS"
 
-GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN")
+def _gh_cli_token():
+    """Fall back to the GitHub CLI's login so observation polling isn't capped at 60 requests/hour."""
+    import subprocess
+    try:
+        out = subprocess.run(["gh", "auth", "token"], capture_output=True, text=True, timeout=10)
+        return out.stdout.strip() or None
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
+GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN") or _gh_cli_token()
 USER_AGENT = "prediction-ledger/0.1 (personal research project)"
+
+# Hindsight experiment arms. The live loop itself is arm "live" (MODEL at EFFORT).
+ARMS = {
+    "fable-high": {"model": "claude-fable-5-2", "effort": "high"},
+    "opus-high": {"model": "claude-opus-5-5", "effort": "high"},
+    "opus-low": {"model": "claude-opus-5-5", "effort": "low"},
+    "sonnet-medium": {"model": "claude-sonnet-5-5", "effort": "medium"},
+    "haiku-medium": {"model": "claude-haiku-5-5", "effort": "medium"},
+}
+# Submit a new hindsight batch this often when LEDGER_HINDSIGHT=1 (finished batches are collected every tick).
+HINDSIGHT = os.environ.get("LEDGER_HINDSIGHT") == "1"
+HINDSIGHT_EVERY_HOURS = float(os.environ.get("LEDGER_HINDSIGHT_EVERY_HOURS", "3"))
 
 # $ per 1M tokens (input, output, cache read). Unknown models fall back to the MODEL price.
 PRICES = {
+    "claude-fable-5-2": (8.00, 40.00, 0.20),
     "claude-opus-5-5": (4.00, 20.00, 0.20),
     "claude-opus-5": (5.00, 25.00, 0.50),
     "claude-opus-4-8": (5.00, 25.00, 0.50),

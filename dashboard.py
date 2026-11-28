@@ -1,5 +1,6 @@
 """streamlit run dashboard.py"""
 
+import json
 import sqlite3
 
 import altair as alt
@@ -18,38 +19,46 @@ def load():
     """Local SQLite when running next to the agent, otherwise the CSV export in public/ (hosted)."""
     if DB_PATH.exists():
         conn = sqlite3.connect(DB_PATH)
-        return pd.read_sql("SELECT * FROM predictions", conn), pd.read_sql("SELECT * FROM runs", conn), "live"
-    p, r = PUBLIC_DIR / "predictions.csv", PUBLIC_DIR / "runs.csv"
+        tables = {t: pd.read_sql(f"SELECT * FROM {t}", conn) for t in ("predictions", "runs")}
+        has_batches = conn.execute("SELECT 1 FROM sqlite_master WHERE name='batches'").fetchone()
+        tables["batches"] = pd.read_sql("SELECT * FROM batches", conn) if has_batches else pd.DataFrame()
+        return tables["predictions"], tables["runs"], tables["batches"], "live"
+    p, r, b = (PUBLIC_DIR / f"{n}.csv" for n in ("predictions", "runs", "batches"))
     if p.exists() and r.exists():
-        return pd.read_csv(p), pd.read_csv(r), "export"
-    return None, None, None
+        return pd.read_csv(p), pd.read_csv(r), (pd.read_csv(b) if b.exists() else pd.DataFrame()), "export"
+    return None, None, None, None
 
 
-preds, runs, mode = load()
-if preds is None:
+all_preds, runs, batches, mode = load()
+if all_preds is None:
     st.info("No data yet. Run `python run.py --once` first.")
     st.stop()
 if mode == "export":
     updated = pd.to_datetime(runs.started_at, format="ISO8601", utc=True).max()
     st.caption(f"Data last published {updated:%Y-%m-%d %H:%M} UTC. The agent pushes new results about once an hour.")
 
+if "arm" not in all_preds:
+    all_preds["arm"] = "live"
 for col in ("created_at", "deadline", "resolved_at"):
     # Timestamps mix with/without microseconds, so parse each as ISO 8601 individually.
-    preds[col] = pd.to_datetime(preds[col], format="ISO8601", utc=True)
-done =preds[preds.status == "resolved"].copy()
+    all_preds[col] = pd.to_datetime(all_preds[col], format="ISO8601", utc=True)
+all_preds["brier"] = (all_preds.confidence - all_preds.outcome) ** 2
+all_preds["hit"] = ((all_preds.confidence >= 0.5) == (all_preds.outcome == 1)).astype(int)
+
+# Everything above the experiment section is the live agent only.
+preds = all_preds[all_preds.arm == "live"].copy()
+done = preds[preds.status == "resolved"].copy()
 
 # ------------------------------------------------------------------ headline numbers
-spent = runs.cost_usd.sum()
+spent = runs.cost_usd.sum() + (batches.cost_usd.sum() if len(batches) else 0)
 c = st.columns(6)
 c[0].metric("Predictions", len(preds))
 c[1].metric("Graded", len(done))
 c[2].metric("Open", int((preds.status == "open").sum()))
 if len(done):
-    done["brier"] = (done.confidence - done.outcome) ** 2
-    done["hit"] = ((done.confidence >= 0.5) == (done.outcome == 1)).astype(int)
     c[3].metric("Accuracy", f"{done.hit.mean():.0%}", help="Claim marked >=50% came true, or <50% didn't")
     c[4].metric("Brier score", f"{done.brier.mean():.3f}", help="Lower is better. Always saying 50% scores 0.250")
-c[5].metric("Spend", f"${spent:.2f}", help=f"Budget cap ${BUDGET_USD:.0f} across {len(runs)} runs")
+c[5].metric("Spend", f"${spent:.2f}", help=f"Budget cap ${BUDGET_USD:.0f}: {len(runs)} live runs plus hindsight batches")
 
 if done.empty:
     st.info("Nothing graded yet. Predictions resolve 1 to 24 hours after they're made.")
@@ -108,6 +117,74 @@ else:
         misses[["source", "subject_label", "metric", "operator", "threshold", "actual_value", "confidence", "rationale"]],
         hide_index=True, width="stretch",
     )
+
+# ------------------------------------------------------------------ hindsight experiment
+arms_present = sorted(set(all_preds.arm) - {"live"})
+if arms_present:
+    st.subheader("Experiment: same inputs, different models")
+    st.caption(
+        "Each live run's exact snapshot is replayed through other model and effort settings with the Batch API. "
+        "Only runs that every arm has answered are compared, so all arms see identical inputs and are graded "
+        "against the same outcomes."
+    )
+    # Runs answered by every arm (live included).
+    per_arm_runs = all_preds.groupby("arm").run_id.agg(set)
+    matched = set.intersection(*per_arm_runs.loc[["live", *arms_present]])
+    cmp = all_preds[all_preds.run_id.isin(matched)]
+    graded = cmp[cmp.status == "resolved"]
+
+    cost = {}
+    if len(batches) and "cost_by_arm" in batches:
+        for js in batches.cost_by_arm.dropna():
+            for arm, v in json.loads(js).items():
+                cost[arm] = cost.get(arm, 0) + v
+    live_cost = runs[runs.id.isin(matched)].cost_usd.sum()
+
+    summary = graded.groupby("arm").agg(
+        graded=("outcome", "size"), brier=("brier", "mean"), accuracy=("hit", "mean"),
+        avg_confidence=("confidence", "mean"), came_true=("outcome", "mean"),
+    ).reset_index()
+    summary["unresolvable"] = summary.arm.map(cmp[cmp.status == "unresolvable"].groupby("arm").size()).fillna(0).astype(int)
+    summary["cost_per_run"] = summary.arm.map(
+        lambda a: (live_cost if a == "live" else cost.get(a, float("nan"))) / max(len(matched), 1))
+    summary = summary.sort_values("brier")
+
+    m = st.columns(3)
+    m[0].metric("Runs compared", len(matched))
+    m[1].metric("Arms", len(arms_present) + 1)
+    m[2].metric("Graded predictions", len(graded))
+
+    if graded.empty:
+        st.info("Replayed predictions are waiting for their deadlines. Results appear here as they're graded.")
+    else:
+        left, right = st.columns([2, 3])
+        with left:
+            bars = alt.Chart(summary).mark_bar(color="#d97757").encode(
+                x=alt.X("brier", title="Brier score (lower is better)"),
+                y=alt.Y("arm", sort="x", title=None),
+                tooltip=["arm", alt.Tooltip("brier", format=".3f"), "graded"],
+            )
+            coin = alt.Chart(pd.DataFrame({"x": [0.25]})).mark_rule(strokeDash=[4, 4], color="gray").encode(x="x")
+            st.altair_chart((bars + coin).properties(height=40 * len(summary) + 40), width="stretch")
+            st.caption("Dashed line: always saying 50% (Brier 0.25).")
+        with right:
+            st.dataframe(
+                summary.style.format({"brier": "{:.3f}", "accuracy": "{:.0%}", "avg_confidence": "{:.0%}",
+                                      "came_true": "{:.0%}", "cost_per_run": "${:.4f}"}),
+                hide_index=True, width="stretch",
+            )
+
+        g = graded.copy()
+        g["bucket"] = (g.confidence * 5).clip(upper=4.999).astype(int) / 5 + 0.1
+        cal = g.groupby(["arm", "bucket"]).agg(observed=("outcome", "mean"), n=("outcome", "size")).reset_index()
+        diag = alt.Chart(pd.DataFrame({"x": [0, 1], "y": [0, 1]})).mark_line(strokeDash=[4, 4], color="gray").encode(x="x", y="y")
+        lines = alt.Chart(cal).mark_line(point=True).encode(
+            x=alt.X("bucket", title="Stated confidence", scale=alt.Scale(domain=[0, 1])),
+            y=alt.Y("observed", title="How often it came true", scale=alt.Scale(domain=[0, 1])),
+            color=alt.Color("arm", title="Arm"),
+            tooltip=["arm", "bucket", alt.Tooltip("observed", format=".0%"), "n"],
+        )
+        st.altair_chart((diag + lines).properties(height=340, title="Calibration by arm (20% buckets)"), width="stretch")
 
 # ------------------------------------------------------------------ recent
 st.subheader("Latest predictions")

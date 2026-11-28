@@ -52,6 +52,22 @@ With `LEDGER_PUBLISH=1`, the loop exports the ledger to `public/*.csv` every hou
 
 After the credit runs out, `LEDGER_MODEL=claude-haiku-5-5` costs a few dollars a month, and `run.py --resolve` grades the remaining open predictions for free.
 
+## Hindsight experiment: same inputs, different models
+
+Every live run saves its exact prompt. With `LEDGER_HINDSIGHT=1`, the loop replays new runs every 3 hours through the Batch API (50% off) for each arm:
+
+| Arm | Model | Effort |
+|---|---|---|
+| `live` | Claude Opus 5.5 | medium (the live agent) |
+| `fable-high` | Claude Fable 5.2 | high |
+| `opus-high` / `opus-low` | Claude Opus 5.5 | high / low |
+| `sonnet-medium` | Claude Sonnet 5.5 | medium |
+| `haiku-medium` | Claude Haiku 5.5 | medium |
+
+Each arm sees only the snapshot that was live at the time, and every arm is graded against the same outcomes. The dashboard compares Brier score, accuracy, calibration and cost per run on the runs that every arm answered.
+
+Hacker News and GitHub values only exist "now", so the loop logs them every 5 minutes and every prediction (live or replayed) is graded on the value observed closest to its deadline. If nothing was observed within 10 minutes of a deadline (e.g. the laptop was asleep), the prediction is marked unresolvable instead of being graded on a later, biased value.
+
 ## Metrics
 
 - **Brier score**: mean of (confidence − outcome)². Always guessing 50% scores 0.25; lower is better.
