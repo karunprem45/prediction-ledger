@@ -157,6 +157,10 @@ if arms_present:
     if graded.empty:
         st.info("Replayed predictions are waiting for their deadlines. Results appear here as they're graded.")
     else:
+        fewest = int(summary.graded.min())
+        if fewest < 30:
+            st.warning(f"Early results: the smallest arm has only {fewest} graded prediction(s). "
+                       "Differences between arms are mostly noise until each has about 30 or more.")
         left, right = st.columns([2, 3])
         with left:
             bars = alt.Chart(summary).mark_bar(color="#d97757").encode(

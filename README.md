@@ -6,7 +6,7 @@ An agent that makes short-horizon, machine-checkable predictions about live publ
 
 ![Dashboard: headline metrics, calibration curve, accuracy by source, and most confident misses](docs/dashboard.png)
 
-*Early snapshot: 62 predictions in, 16 graded.*
+*Early snapshot: 82 live predictions (17 graded), plus the first hindsight batch across five model arms. Each arm has only a few graded predictions so far, so the arm ranking isn't meaningful yet.*
 
 | Source | What it predicts | Graded against |
 |---|---|---|
