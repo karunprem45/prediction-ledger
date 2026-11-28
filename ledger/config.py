@@ -12,6 +12,11 @@ if _env.exists():
             os.environ.setdefault(_k.strip(), _v.strip().strip('"').strip("'"))
 DATA_DIR = ROOT / "data"
 DB_PATH = Path(os.environ.get("LEDGER_DB", DATA_DIR / "ledger.db"))
+PUBLIC_DIR = ROOT / "public"  # CSV export committed to GitHub for the hosted dashboard
+
+# Export + push public/ to GitHub every PUBLISH_EVERY_MINUTES when LEDGER_PUBLISH=1.
+PUBLISH = os.environ.get("LEDGER_PUBLISH") == "1"
+PUBLISH_EVERY_MINUTES = int(os.environ.get("LEDGER_PUBLISH_EVERY_MINUTES", "60"))
 
 MODEL = os.environ.get("LEDGER_MODEL", "claude-opus-5-5")
 EFFORT = os.environ.get("LEDGER_EFFORT", "medium")

@@ -6,23 +6,37 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
-from ledger.config import BUDGET_USD, DB_PATH
+from ledger.config import BUDGET_USD, DB_PATH, PUBLIC_DIR
 
 st.set_page_config(page_title="Claude vs. Reality", layout="wide")
 st.title("Claude vs. Reality")
 st.caption("Short-horizon predictions about live public data, graded automatically against what actually happened.")
 
-if not DB_PATH.exists():
+
+@st.cache_data(ttl=300)
+def load():
+    """Local SQLite when running next to the agent, otherwise the CSV export in public/ (hosted)."""
+    if DB_PATH.exists():
+        conn = sqlite3.connect(DB_PATH)
+        return pd.read_sql("SELECT * FROM predictions", conn), pd.read_sql("SELECT * FROM runs", conn), "live"
+    p, r = PUBLIC_DIR / "predictions.csv", PUBLIC_DIR / "runs.csv"
+    if p.exists() and r.exists():
+        return pd.read_csv(p), pd.read_csv(r), "export"
+    return None, None, None
+
+
+preds, runs, mode = load()
+if preds is None:
     st.info("No data yet. Run `python run.py --once` first.")
     st.stop()
+if mode == "export":
+    updated = pd.to_datetime(runs.started_at, format="ISO8601", utc=True).max()
+    st.caption(f"Data last published {updated:%Y-%m-%d %H:%M} UTC. The agent pushes new results about once an hour.")
 
-conn = sqlite3.connect(DB_PATH)
-preds = pd.read_sql("SELECT * FROM predictions", conn)
 for col in ("created_at", "deadline", "resolved_at"):
     # Timestamps mix with/without microseconds, so parse each as ISO 8601 individually.
     preds[col] = pd.to_datetime(preds[col], format="ISO8601", utc=True)
-runs = pd.read_sql("SELECT * FROM runs", conn)
-done = preds[preds.status == "resolved"].copy()
+done =preds[preds.status == "resolved"].copy()
 
 # ------------------------------------------------------------------ headline numbers
 spent = runs.cost_usd.sum()

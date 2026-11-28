@@ -1,0 +1,8 @@
+id,started_at,model,input_tokens,output_tokens,cost_usd,n_predictions,n_rejected,error
+1,2026-11-27T19:53:02.178145+00:00,claude-opus-5-5,6773,670,0.040492,6,0,
+2,2026-11-27T19:53:25.710694+00:00,claude-opus-5-5,6773,1070,0.048492,10,0,
+3,2026-11-27T19:55:12.441668+00:00,claude-opus-5-5,6773,1769,0.062472,10,0,
+4,2026-11-27T20:05:32.971336+00:00,claude-opus-5-5,5154,1046,0.041536,8,2,"source errors: {'weather': ""ConnectionError: ('Connection aborted.', ConnectionResetError(54, 'Connection reset by peer'))""}"
+5,2026-11-27T20:15:46.554862+00:00,claude-opus-5-5,6798,1069,0.048572,10,0,
+6,2026-11-28T02:24:26.954752+00:00,claude-opus-5-5,2335,1636,0.04206,8,2,"source errors: {'hackernews': ""ConnectionError: ('Connection aborted.', ConnectionResetError(54, 'Connection reset by peer'))"", 'weather': ""ConnectionError: ('Connection aborted.', ConnectionResetError(54, 'Connection reset by peer'))"", 'wikipedia': ""ConnectionError: ('Connection aborted.', ConnectionResetError(54, 'Connection reset by peer'))""}"
+7,2026-11-28T02:26:08.096153+00:00,claude-opus-5-5,6704,1083,0.048476,10,0,

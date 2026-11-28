@@ -36,6 +36,10 @@ caffeinate -dims .venv/bin/python run.py | tee -a data/run.log   # loop; caffein
 
 Optional: `GITHUB_TOKEN=$(gh auth token)` in `.env` for higher GitHub rate limits.
 
+### Hosted dashboard
+
+With `LEDGER_PUBLISH=1`, the loop exports the ledger to `public/*.csv` every hour and pushes it to GitHub. The same `dashboard.py` deployed on Streamlit Community Cloud reads those CSVs when there's no local database, and redeploys on each push.
+
 | Setting (env or `.env`) | Default |
 |---|---|
 | `LEDGER_MODEL` | `claude-opus-5-5` |

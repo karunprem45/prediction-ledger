@@ -9,15 +9,15 @@ import argparse
 import time
 from datetime import datetime
 
-from ledger import db, predictor, resolver
-from ledger.config import BUDGET_USD, PREDICT_EVERY, TICK_SECONDS
+from ledger import db, predictor, publish, resolver
+from ledger.config import BUDGET_USD, PREDICT_EVERY, PUBLISH, PUBLISH_EVERY_MINUTES, TICK_SECONDS
 
 
 def log(msg):
     print(f"[{datetime.now():%Y-%m-%d %H:%M:%S}] {msg}", flush=True)
 
 
-def tick(do_predict):
+def tick(do_predict, do_publish=False):
     with db.connect() as conn:
         if do_predict:
             spent = db.total_spend(conn)
@@ -36,6 +36,10 @@ def tick(do_predict):
         s = resolver.resolve(conn)
         if s["due"]:
             log(f"graded {s['resolved']}, waiting {s['waiting']}, unresolvable {s['unresolvable']}, errors {s['errors']}")
+        if do_publish:
+            publish.export(conn)
+    if do_publish:
+        log(f"publish: {publish.push()}")
 
 
 def main():
@@ -51,10 +55,14 @@ def main():
         tick(do_predict=True)
         return
 
-    log(f"loop: grade every {TICK_SECONDS}s, predict every {TICK_SECONDS * PREDICT_EVERY}s, budget ${BUDGET_USD}")
-    n = 0
+    log(f"loop: grade every {TICK_SECONDS}s, predict every {TICK_SECONDS * PREDICT_EVERY}s, budget ${BUDGET_USD}"
+        + (f", publish every {PUBLISH_EVERY_MINUTES} min" if PUBLISH else ""))
+    n, last_publish = 0, 0.0
     while True:
-        tick(do_predict=(n % PREDICT_EVERY == 0))
+        due = PUBLISH and time.time() - last_publish >= PUBLISH_EVERY_MINUTES * 60
+        tick(do_predict=(n % PREDICT_EVERY == 0), do_publish=due)
+        if due:
+            last_publish = time.time()
         n += 1
         time.sleep(TICK_SECONDS)
 
