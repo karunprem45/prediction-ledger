@@ -1,0 +1,2 @@
+id,batch_id,submitted_at,run_ids,arms,status,cost_usd,cost_by_arm,n_predictions,n_failed
+1,msgbatch_01LxhNyrttiz6FisPgPqQzBK,2026-11-28T02:41:14.268835+00:00,"[3, 4, 5, 6, 7, 8]","[""fable-high"", ""haiku-medium"", ""opus-high"", ""opus-low"", ""sonnet-medium""]",in_progress,0.0,,0,0
