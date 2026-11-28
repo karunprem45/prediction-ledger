@@ -2,6 +2,8 @@
 
 An agent that makes short-horizon, machine-checkable predictions about live public data every 15 minutes, then grades itself against what actually happened.
 
+**Live dashboard: [prediction-ledger.streamlit.app](https://prediction-ledger.streamlit.app/)** (data refreshes about hourly)
+
 ![Dashboard: headline metrics, calibration curve, accuracy by source, and most confident misses](docs/dashboard.png)
 
 *Early snapshot: 62 predictions in, 16 graded.*
