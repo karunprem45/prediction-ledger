@@ -6,3 +6,4 @@ id,started_at,model,input_tokens,output_tokens,cost_usd,n_predictions,n_rejected
 5,2026-11-27T20:15:46.554862+00:00,claude-opus-5-5,6798,1069,0.048572,10,0,
 6,2026-11-28T02:24:26.954752+00:00,claude-opus-5-5,2335,1636,0.04206,8,2,"source errors: {'hackernews': ""ConnectionError: ('Connection aborted.', ConnectionResetError(54, 'Connection reset by peer'))"", 'weather': ""ConnectionError: ('Connection aborted.', ConnectionResetError(54, 'Connection reset by peer'))"", 'wikipedia': ""ConnectionError: ('Connection aborted.', ConnectionResetError(54, 'Connection reset by peer'))""}"
 7,2026-11-28T02:26:08.096153+00:00,claude-opus-5-5,6704,1083,0.048476,10,0,
+8,2026-11-28T02:31:36.460599+00:00,claude-opus-5-5,6700,1103,0.04886,10,0,
