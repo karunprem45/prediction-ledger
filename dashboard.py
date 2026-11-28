@@ -17,7 +17,10 @@ if not DB_PATH.exists():
     st.stop()
 
 conn = sqlite3.connect(DB_PATH)
-preds = pd.read_sql("SELECT * FROM predictions", conn, parse_dates=["created_at", "deadline", "resolved_at"])
+preds = pd.read_sql("SELECT * FROM predictions", conn)
+for col in ("created_at", "deadline", "resolved_at"):
+    # Timestamps mix with/without microseconds, so parse each as ISO 8601 individually.
+    preds[col] = pd.to_datetime(preds[col], format="ISO8601", utc=True)
 runs = pd.read_sql("SELECT * FROM runs", conn)
 done = preds[preds.status == "resolved"].copy()
 
@@ -72,13 +75,16 @@ else:
     st.subheader("Brier score over time")
     over = done.sort_values("resolved_at").copy()
     over["rolling_brier"] = over.brier.rolling(30, min_periods=5).mean()
-    st.altair_chart(
-        alt.Chart(over.dropna(subset=["rolling_brier"])).mark_line(color="#d97757").encode(
-            x=alt.X("resolved_at:T", title="Graded at"),
-            y=alt.Y("rolling_brier", title="Rolling Brier (last 30)"),
-        ).properties(height=220),
-        width="stretch",
-    )
+    if over.resolved_at.max() - over.resolved_at.min() < pd.Timedelta(hours=1):
+        st.caption("Shown once there is at least an hour of grading history.")
+    else:
+        st.altair_chart(
+            alt.Chart(over.dropna(subset=["rolling_brier"])).mark_line(color="#d97757").encode(
+                x=alt.X("resolved_at:T", title="Graded at"),
+                y=alt.Y("rolling_brier", title="Rolling Brier (last 30)"),
+            ).properties(height=220),
+            width="stretch",
+        )
 
     # -------------------------------------------------------------- worst misses
     st.subheader("Most confident misses")

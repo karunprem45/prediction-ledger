@@ -2,6 +2,10 @@
 
 An agent that makes short-horizon, machine-checkable predictions about live public data every 15 minutes, then grades itself against what actually happened.
 
+![Dashboard: headline metrics, calibration curve, accuracy by source, and most confident misses](docs/dashboard.png)
+
+*Early snapshot: 62 predictions in, 16 graded.*
+
 | Source | What it predicts | Graded against |
 |---|---|---|
 | Hacker News | score, comments, or front-page rank of a story | HN Firebase API |
@@ -26,7 +30,7 @@ A spend cap (`LEDGER_BUDGET_USD`, default $60) pauses predictions while grading 
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ant auth login                                  # or put ANTHROPIC_API_KEY in .env (gitignored)
 .venv/bin/python run.py --once                  # one cycle
-caffeinate -i .venv/bin/python run.py | tee -a data/run.log   # loop; caffeinate keeps the Mac awake
+caffeinate -dims .venv/bin/python run.py | tee -a data/run.log   # loop; caffeinate keeps the Mac awake (not with the lid closed on battery)
 .venv/bin/streamlit run dashboard.py
 ```
 

@@ -7,11 +7,17 @@ from functools import lru_cache
 from urllib.parse import quote, urlparse
 
 import requests
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
 
 from .config import GITHUB_TOKEN, LAT, LON, USER_AGENT, WEATHER_STATION
 
 SESSION = requests.Session()
 SESSION.headers["User-Agent"] = USER_AGENT
+# Retry dropped connections (common right after the laptop wakes) and transient 5xx/429s.
+_retry = Retry(total=4, connect=4, read=4, backoff_factor=1.5,
+               status_forcelist=(429, 500, 502, 503, 504), allowed_methods=("GET",))
+SESSION.mount("https://", HTTPAdapter(max_retries=_retry))
 
 # Which metrics the model may predict for each source.
 METRICS = {
