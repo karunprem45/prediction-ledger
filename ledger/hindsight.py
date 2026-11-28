@@ -13,8 +13,8 @@ from .observer import snapshot_from_prompt
 from .predictor import SCHEMA, SYSTEM, client, validate
 
 BATCH_DISCOUNT = 0.5
-# Rough per-request cost (USD, after discount) used only to stay under budget before submitting.
-EST_COST = {"claude-fable-5-2": 0.07, "claude-opus-5-5": 0.03, "claude-sonnet-5-5": 0.012, "claude-haiku-5-5": 0.001}
+# Per-request cost (USD, after discount) measured on the first batches; used only to stay under budget.
+EST_COST = {"claude-fable-5-2": 0.09, "claude-opus-5-5": 0.03, "claude-sonnet-5-5": 0.012, "claude-haiku-5-5": 0.001}
 
 
 def _replayed(conn):

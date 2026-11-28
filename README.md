@@ -54,7 +54,7 @@ After the credit runs out, `LEDGER_MODEL=claude-haiku-5-5` costs a few dollars a
 
 ## Hindsight experiment: same inputs, different models
 
-Every live run saves its exact prompt. With `LEDGER_HINDSIGHT=1`, the loop replays new runs every 3 hours through the Batch API (50% off) for each arm:
+Every live run saves its exact prompt. With `LEDGER_HINDSIGHT=1`, the loop replays new runs every few hours (`LEDGER_HINDSIGHT_EVERY_HOURS`, default 3) through the Batch API (50% off) for each arm:
 
 | Arm | Model | Effort |
 |---|---|---|
